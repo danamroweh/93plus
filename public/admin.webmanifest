@@ -1,0 +1,15 @@
+{
+  "name": "93+ Shop editor",
+  "short_name": "93+ Editor",
+  "description": "Products, orders, visitors and alerts for 93+.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#f0eae0",
+  "theme_color": "#f0eae0",
+  "icons": [
+    { "src": "/admin-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/admin-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/admin-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

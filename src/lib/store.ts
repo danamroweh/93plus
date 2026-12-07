@@ -78,8 +78,16 @@ function fileBackend(): Backend {
       }
     },
     // One process owns the folder and `update` below queues writes per key,
-    // so there is no one else to race.
-    async writeJSON(key, value) {
+    // so there is no one else to race — except "only if new", which is kept.
+    async writeJSON(key, value, etag) {
+      if (etag === null) {
+        try {
+          await readFile(/*turbopackIgnore: true*/ full(key));
+          return false;
+        } catch {
+          /* not there yet: write it */
+        }
+      }
       await atomic(full(key), JSON.stringify(value, null, 1));
       return true;
     },

@@ -68,6 +68,9 @@ export const IconMore = icon(
   </>,
 );
 export const IconCheck = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+export const IconBell = icon(
+  <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />,
+);
 export const IconOut = icon(<path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-8.5 8.5" />);
 export const IconBack = icon(<path d="M15 5l-7 7 7 7" />);
 export const IconAlert = icon(

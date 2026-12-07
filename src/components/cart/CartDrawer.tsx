@@ -12,6 +12,7 @@ import type { PlacedOrder } from "@/lib/commerce/actions";
 import { FREE_SHIPPING_CENTS, backOf } from "@/lib/commerce/types";
 import { cn, formatPrice } from "@/lib/utils";
 import { DELIVERY } from "@/lib/contact";
+import { track } from "@/lib/analytics/client";
 import { ChipButton, QtyStepper } from "@/components/ui/Buttons";
 
 /**
@@ -331,7 +332,10 @@ export function CartDrawer() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setStep("checkout")}
+                    onClick={() => {
+                      track("checkout");
+                      setStep("checkout");
+                    }}
                     className="gradient-fill-deep t-label flex h-14 w-full items-center justify-center transition-opacity duration-150 hover:opacity-90"
                   >
                     Checkout →

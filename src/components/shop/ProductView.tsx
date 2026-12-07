@@ -11,6 +11,7 @@ import { Sparkle } from "@/components/ui/Logo";
 import { useCart } from "@/components/cart/CartProvider";
 import { backOf, type Product } from "@/lib/commerce/types";
 import { cn, formatPrice } from "@/lib/utils";
+import { track } from "@/lib/analytics/client";
 
 const NAME_MAX = 12;
 
@@ -211,12 +212,19 @@ export function ProductView({ product }: { product: Product }) {
                       key={value}
                       type="button"
                       // Version is the identity choice and always stays live;
-                      // Size is the constraint that can run out.
-                      disabled={!available && option.name === "Size"}
+                      // Size is the constraint that can run out. A gone size
+                      // still takes the tap — it does nothing, but it's
+                      // counted: that's the restock list (Insights).
                       aria-disabled={!available}
-                      onClick={() =>
-                        setSelected((s) => ({ ...s, [option.name]: value }))
-                      }
+                      onClick={() => {
+                        const key = selected.Version ? `${selected.Version}/${value}` : value;
+                        if (!available && option.name === "Size") {
+                          track("soldout", { handle: product.handle, key });
+                          return;
+                        }
+                        if (option.name === "Size") track("size", { handle: product.handle, key });
+                        setSelected((s) => ({ ...s, [option.name]: value }));
+                      }}
                       className={cn(
                         "t-label min-w-14 border px-4 py-3 transition-colors duration-150",
                         active
@@ -225,6 +233,7 @@ export function ProductView({ product }: { product: Product }) {
                         // A gone size stays visible — people need to know it
                         // exists so they come back for the restock.
                         !available && "line-through opacity-35",
+                        !available && option.name === "Size" && "cursor-not-allowed",
                       )}
                     >
                       {value}

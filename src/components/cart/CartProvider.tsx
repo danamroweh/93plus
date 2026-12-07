@@ -15,6 +15,7 @@ import {
   removeLineAction,
   updateLineAction,
 } from "@/lib/commerce/actions";
+import { track, variantParts } from "@/lib/analytics/client";
 import type {
   Cart,
   CartLine,
@@ -154,6 +155,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       preview?: AddPreview,
     ) => {
       const before = latest.current;
+      track("cart", { ...variantParts(variantId), qty: quantity });
       if (preview) {
         // Show it now; confirm behind.
         setCart(withLine(before, preview, quantity, attributes));

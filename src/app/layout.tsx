@@ -9,6 +9,7 @@ import { Cursor } from "@/components/ui/Cursor";
 import { BackToTop } from "@/components/ui/BackToTop";
 import { getSeason } from "@/lib/seasons";
 import { SearchProvider } from "@/components/search/Search";
+import { Tracker } from "@/components/analytics/Tracker";
 import { LEAGUES, TEAMS } from "@/lib/commerce/catalogue";
 import "./globals.css";
 
@@ -118,6 +119,7 @@ export default async function RootLayout({
         <SiteProvider>
           <CartProvider>
             <SearchProvider suggestions={SUGGESTIONS}>
+              <Tracker />
               <Preloader season={season} />
               <Cursor />
               {children}

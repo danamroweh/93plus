@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Shop editor",
   robots: { index: false, follow: false },
+  // Installable on a phone (Add to Home Screen) — iPhones only allow
+  // alerts from an installed web app.
+  manifest: "/admin.webmanifest",
+  appleWebApp: { capable: true, title: "93+ Editor", statusBarStyle: "default" },
+  icons: { apple: "/admin-apple-icon.png" },
 };
 
 /**

@@ -16,6 +16,7 @@ import {
   type PaymentMethod,
 } from "@/lib/contact";
 import { cn, formatPrice } from "@/lib/utils";
+import { track, visitSource } from "@/lib/analytics/client";
 type Field = "name" | "phone" | "area" | "address" | "payment";
 
 /**
@@ -86,13 +87,20 @@ export function Checkout({
         payment,
         notes,
         idempotencyKey: key.current ?? undefined,
+        source: visitSource(),
       });
       if (result.ok) {
+        track("order", { number: result.number });
         const order: PlacedOrder = result;
         setPlaced(order);
         saveLastOrder(order);
         clear();
-      } else setError({ field: result.field as Field, message: result.error });
+      } else {
+        // A missing field is the form doing its job; anything else is the
+        // shop failing someone who wanted to buy (Insights → Shop health).
+        if (!result.field) track("error", { message: result.error });
+        setError({ field: result.field as Field, message: result.error });
+      }
     });
   };
 

@@ -22,6 +22,7 @@ import {
   IconClose,
   IconEyeOff,
   IconOut,
+  IconBell,
   IconPlus,
   IconSearch,
   IconTrash,
@@ -38,6 +39,9 @@ import {
 import { ProductSheet } from "./ProductSheet";
 import { OrdersRoom } from "./OrdersRoom";
 import { PlacesRoom } from "./PlacesRoom";
+import { VisitorsRoom } from "./VisitorsRoom";
+import { AlertsSheet } from "./AlertsSheet";
+import { ME } from "@/lib/analytics/client";
 
 type Filter = "all" | "shirts" | "retro" | "long" | "tracksuits" | "accessories" | "hidden" | "soldout";
 
@@ -70,20 +74,44 @@ export function Editor({ initial }: { initial: AdminSnapshot }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | "new" | null>(null);
-  const [room, setRoom] = useState<null | "deleted" | "settings" | "places">(null);
+  const [room, setRoom] = useState<null | "deleted" | "settings" | "places" | "alerts">(null);
   const [toast, setToast] = useState<ToastState>(null);
-  // Products or Orders — remembered in the address (#orders), so a reload
-  // or a bookmark lands back in the same room.
-  const [tab, setTab] = useState<"products" | "orders">("products");
+  // Products, Orders or Visitors — remembered in the address (#orders,
+  // #visitors, #visitors-insights), so a reload, a bookmark or a tapped
+  // alert lands in the right room.
+  type Tab = "products" | "orders" | "visitors";
+  const [tab, setTab] = useState<Tab>("products");
+  const [visitorsView, setVisitorsView] = useState<"live" | "insights">("live");
   useEffect(() => {
-    const sync = () => setTab(window.location.hash === "#orders" ? "orders" : "products");
+    const sync = () => {
+      const h = window.location.hash;
+      setTab(h === "#orders" ? "orders" : h.startsWith("#visitors") ? "visitors" : "products");
+      if (h.startsWith("#visitors")) setVisitorsView(h === "#visitors-insights" ? "insights" : "live");
+    };
     sync();
     window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    // A tapped alert while the editor is already open (admin-sw.js).
+    const onMessage = (e: MessageEvent) => {
+      if (typeof e.data?.open === "string" && e.data.open.startsWith("#")) {
+        history.replaceState(null, "", e.data.open);
+        sync();
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    // This phone is Dana's or Hadi's: its shop visits are never counted.
+    try {
+      localStorage.setItem(ME, "1");
+    } catch {
+      /* private mode */
+    }
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
   }, []);
-  const go = (t: "products" | "orders") => {
+  const go = (t: Tab) => {
     setTab(t);
-    history.replaceState(null, "", t === "orders" ? "#orders" : window.location.pathname);
+    history.replaceState(null, "", t === "products" ? window.location.pathname : `#${t}`);
     document.querySelector("[data-admin]")?.scrollTo({ top: 0 });
   };
   const newOrders = data.orders.filter((o) => (o.status ?? "New") === "New").length;
@@ -148,21 +176,21 @@ export function Editor({ initial }: { initial: AdminSnapshot }) {
     <div className="min-h-full pb-32">
       <header className="sticky top-0 z-20 border-b border-hairline bg-ground/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 lg:px-8">
-          <Logo className="w-11 shrink-0 text-ink" />
+          <Logo className="hidden w-11 shrink-0 text-ink sm:block" />
           <span className="hidden text-[13px] font-medium uppercase tracking-[0.06em] text-ink-dim lg:inline">Shop editor</span>
-          <nav aria-label="Rooms" className="ml-1 flex h-11 border border-ink/25 bg-surface sm:ml-4">
-            {(["products", "orders"] as const).map((t) => (
+          <nav aria-label="Rooms" className="flex h-11 border border-ink/25 bg-surface sm:ml-4">
+            {(["products", "orders", "visitors"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 aria-current={tab === t ? "page" : undefined}
                 onClick={() => go(t)}
                 className={cn(
-                  "flex items-center gap-2 px-4 text-[15px] font-medium transition-colors sm:px-5",
+                  "flex items-center gap-1.5 px-3 text-[15px] font-medium transition-colors sm:gap-2 sm:px-5",
                   tab === t ? "bg-ink text-ground" : "text-ink hover:bg-ink/[0.06]",
                 )}
               >
-                {t === "products" ? "Products" : "Orders"}
+                {t === "products" ? "Products" : t === "orders" ? "Orders" : "Visitors"}
                 {t === "orders" && newOrders > 0 && (
                   <span
                     className={cn(
@@ -188,6 +216,7 @@ export function Editor({ initial }: { initial: AdminSnapshot }) {
             <Menu
               items={[
                 { label: "Open the shop", icon: <IconOut />, href: "/" },
+                { label: "Alerts on this phone", icon: <IconBell />, onClick: () => setRoom("alerts") },
                 { label: "Categories & leagues", icon: <IconPlus />, onClick: () => setRoom("places") },
                 {
                   label: "Deleted products",
@@ -210,7 +239,17 @@ export function Editor({ initial }: { initial: AdminSnapshot }) {
         </div>
       </header>
 
-      {tab === "orders" ? (
+      {tab === "visitors" ? (
+        <VisitorsRoom
+          data={data}
+          view={visitorsView}
+          onView={(v) => {
+            setVisitorsView(v);
+            history.replaceState(null, "", v === "insights" ? "#visitors-insights" : "#visitors");
+          }}
+          onToast={setToast}
+        />
+      ) : tab === "orders" ? (
         <OrdersRoom orders={data.orders} onOrders={setOrders} onToast={setToast} />
       ) : (
       <main className="mx-auto max-w-[1440px] px-4 pt-8 lg:px-8 lg:pt-12">
@@ -354,6 +393,8 @@ export function Editor({ initial }: { initial: AdminSnapshot }) {
           </div>
         </Sheet>
       )}
+
+      {room === "alerts" && <AlertsSheet onClose={() => setRoom(null)} onToast={setToast} />}
 
       {room === "places" && (
         <PlacesRoom data={data} onData={setData} onClose={() => setRoom(null)} onToast={setToast} />

@@ -5,6 +5,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import type { Product } from "@/lib/commerce/types";
 import { readSize, saveSize } from "@/lib/size-memory";
 import { cn } from "@/lib/utils";
+import { track, variantParts } from "@/lib/analytics/client";
 
 /**
  * The + on a product image — add without opening the product page.
@@ -73,12 +74,20 @@ export function QuickAdd({ product }: { product: Product }) {
                 <button
                   key={size}
                   type="button"
-                  disabled={!available || busy}
-                  onClick={() => addSize(size)}
+                  disabled={busy}
+                  aria-disabled={!available}
+                  onClick={() => {
+                    if (!available) {
+                      const v = variantFor(size);
+                      track("soldout", { handle: product.handle, key: v ? variantParts(v.id).key : size });
+                      return;
+                    }
+                    addSize(size);
+                  }}
                   className={cn(
                     "t-label h-9 border border-hairline px-1 transition-colors duration-150",
                     "hover:border-ink hover:bg-ink hover:text-ground disabled:cursor-not-allowed",
-                    !available && "line-through opacity-35",
+                    !available && "cursor-not-allowed line-through opacity-35 hover:border-hairline hover:bg-transparent hover:text-ink",
                     size === usual && available && "border-ink",
                   )}
                 >

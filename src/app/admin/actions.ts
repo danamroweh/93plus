@@ -24,6 +24,18 @@ import { isShootPhoto, shootPhotos } from "@/lib/commerce/photos";
 import { refreshShop } from "@/lib/commerce/refresh";
 import { readJSON } from "@/lib/store";
 import { ORDER_STATES, changeOrder, listOrders, type Order, type OrderState } from "@/lib/commerce/orders";
+import { insights, liveSessions, type Insights, type LiveSession } from "@/lib/analytics/server";
+import { maybeSendDigest } from "@/lib/analytics/digest";
+import {
+  ALERT_KINDS,
+  notify,
+  publicKey,
+  removeSubscription,
+  saveSubscription,
+  subscriptions,
+  validSubscription,
+  type AlertKind,
+} from "@/lib/push";
 import { isAdmin, signIn, signOut, type SignInResult } from "@/lib/admin/session";
 import { effectivePrices, snapshotOf, toAdmin } from "@/lib/admin/data";
 import { ITEMS, KITS, type AdminProduct, type AdminSnapshot, type AdminTeam, type ProductInput } from "@/lib/admin/types";
@@ -416,4 +428,67 @@ export async function setOrderStatusAction(
     console.error(`[orders] ${number}: status saved, stock not updated`, err);
   }
   return { ok: true, order };
+}
+
+// ── visitors, insights, alerts ────────────────────────────────────────
+
+export async function visitorsAction(): Promise<LiveSession[] | null> {
+  if (!(await isAdmin())) return null;
+  return liveSessions();
+}
+
+export async function insightsAction(days: number): Promise<Insights | null> {
+  if (!(await isAdmin())) return null;
+  return insights(days === 30 ? 30 : days === 1 ? 1 : 7);
+}
+
+export async function pushKeyAction(): Promise<string | null> {
+  if (!(await isAdmin())) return null;
+  return publicKey();
+}
+
+/** This phone's alert settings, if it has signed up. */
+export async function pushStateAction(endpoint: string): Promise<AlertKind[] | null> {
+  if (!(await isAdmin())) return null;
+  return (await subscriptions()).find((s) => s.endpoint === endpoint)?.kinds ?? null;
+}
+
+export async function savePushAction(
+  subscription: unknown,
+  kinds: AlertKind[],
+  label: string,
+): Promise<{ ok: true } | Fail> {
+  if (!(await isAdmin())) return SIGNED_OUT;
+  const sub = validSubscription(subscription);
+  if (!sub) return { ok: false, error: "This phone's alert sign-up didn't look right. Try again." };
+  await saveSubscription({
+    ...sub,
+    kinds: ALERT_KINDS.filter((k) => kinds.includes(k)),
+    label: text(label, 40) || "Phone",
+    createdAt: new Date().toISOString(),
+  });
+  return { ok: true };
+}
+
+export async function removePushAction(endpoint: string): Promise<{ ok: true } | Fail> {
+  if (!(await isAdmin())) return SIGNED_OUT;
+  await removeSubscription(String(endpoint));
+  return { ok: true };
+}
+
+export async function testPushAction(endpoint: string): Promise<{ ok: true } | Fail> {
+  if (!(await isAdmin())) return SIGNED_OUT;
+  const sent = await notify(
+    "order",
+    { title: "93+ alerts are on", body: "This is how a new visitor, cart or order will show up.", url: "/admin#visitors", tag: "test" },
+    String(endpoint),
+  );
+  return sent ? { ok: true } : { ok: false, error: "The test didn't go through. Turn alerts off and on again." };
+}
+
+/** The Sunday summary, now, to the phones that want it — to see what it looks like. */
+export async function digestNowAction(): Promise<{ ok: true } | Fail> {
+  if (!(await isAdmin())) return SIGNED_OUT;
+  await maybeSendDigest(true);
+  return { ok: true };
 }

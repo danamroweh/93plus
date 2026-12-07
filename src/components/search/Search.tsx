@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { track } from "@/lib/analytics/client";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -185,6 +186,19 @@ function SearchPanel({
   const pathname = usePathname();
   const { lenis } = useSite();
   const results = useMemo(() => rank(items, query), [items, query]);
+
+  // What people look for, counted once they stop typing — and especially
+  // what found nothing (Insights → What people want).
+  const counted = useRef("");
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || q === counted.current || !items.length) return;
+    const t = window.setTimeout(() => {
+      counted.current = q;
+      track("search", { q, results: results.length });
+    }, 1_200);
+    return () => window.clearTimeout(t);
+  }, [query, results.length, items.length]);
 
   // The page underneath stays put while the panel is open.
   useEffect(() => {

@@ -96,3 +96,20 @@ HTTPS turns on by itself once the DNS is seen (minutes to an hour). Then set
   Netlify badge. Free plan can't hide it; paid plans can.
 - Netlify Blobs is spoken to directly from `src/lib/store.ts`: the
   `@netlify/blobs` v11 client hung on every call inside the Next.js server.
+
+## Visitors, insights and alerts (Dec 7 2026)
+
+- Every shop page sends small anonymous batches to `/api/t` (src/lib/analytics):
+  random visitor id in the browser, city/country from Netlify's geolocation,
+  device, the page, and where the visit came from (`?from=` tag, referrer, or
+  in-app browser). No IP addresses. Phones that have opened the editor are
+  never counted. Stored as `track/live.json` + `track/day/<date>.json`.
+- Editor → **Visitors**: "Right now" (live list) and "Insights" (drop-off,
+  wanted, posts that sell, when, who buys, would rather ask, shop health).
+  **Make a link** builds tagged links (`?from=ig-story-7dec`).
+- Alerts are web push to the editor installed on a phone (Add to Home Screen,
+  then ⋯ → Alerts on this phone). Keys are made on first use (`push/vapid.json`
+  in Blobs). Kinds: visitor (once per visitor a day), cart, order, Sunday
+  summary (`netlify/functions/weekly-digest.mjs` knocks `/api/digest` hourly
+  on Sundays; it sends once, from 18:00 Beirut).
+- Test: `node scripts/perf/visitors.cjs http://localhost:3093 <out dir>`.

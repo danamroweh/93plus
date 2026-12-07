@@ -140,8 +140,8 @@ export const INFO_PAGES: InfoPage[] = [
       },
       {
         kind: "text",
-        heading: "Cookies",
-        body: "One cookie remembers your cart. No ad trackers.",
+        heading: "Cookies and visit counts",
+        body: "One cookie remembers your cart. We also count visits anonymously, so we know which shirts people look at and which of our posts brought them: your browser keeps a random number (not your name or number), and we see roughly which city you're in and what kind of phone. No IP addresses are stored, nothing is sold, and there are no ad trackers.",
       },
       {
         kind: "text",

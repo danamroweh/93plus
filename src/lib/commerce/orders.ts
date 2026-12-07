@@ -58,6 +58,8 @@ export type Order = OrderDetails & {
   history?: { status: OrderState; at: string }[];
   /** Counted stock was returned when it was cancelled. */
   restocked?: boolean;
+  /** Where the visit that placed it came from — "Instagram", "Link: ig-story-dec7". */
+  source?: string;
 };
 
 type OrdersDoc = { orders: Order[] };

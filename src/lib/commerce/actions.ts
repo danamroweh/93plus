@@ -21,6 +21,8 @@ import { allow, clientIp } from "@/lib/rate-limit";
 import { cleanAttributes } from "./attributes";
 import { shortages, stockKey, takeStock, type Take } from "./inventory";
 import { refreshShop } from "./refresh";
+import { DIRECT, sourceLabel, type RawSource } from "@/lib/analytics/source";
+import { notify } from "@/lib/push";
 
 /**
  * Cart mutations run on the server so a Storefront token never reaches the
@@ -152,6 +154,8 @@ export type PlaceOrderInput = OrderDetails & {
    * then places one order, not two.
    */
   idempotencyKey?: string;
+  /** Where this visit came from (analytics/client.ts), so sales can be counted per post. */
+  source?: { src?: RawSource; prev?: RawSource };
 };
 
 const KEY_RE = /^[\w-]{8,64}$/;
@@ -274,6 +278,7 @@ async function placeOrder(
     details,
     deliveryFor(details.area, cart.subtotal.cents),
   );
+  order.source = await orderSource(input.source);
 
   try {
     await recordOrder(order);
@@ -294,6 +299,20 @@ async function placeOrder(
       console.error(`[stock] ${order.number} placed but stock not updated`, err);
     }
   }
+
+  // Dana's and Hadi's phones hear about it at once (the editor app's alerts).
+  await notify("order", {
+    title: `✅ New order · ${order.total}`,
+    body: [
+      `${order.number} · ${details.name} · ${details.area} · ${details.payment}`,
+      ...cart.lines.slice(0, 3).map(
+        (l) => `${l.quantity}× ${l.product.title}${Object.keys(l.variant.options).length ? ` (${[l.variant.options.Version, l.variant.options.Size].filter(Boolean).join(" · ")})` : ""}`,
+      ),
+      ...(cart.lines.length > 3 ? [`+ ${cart.lines.length - 3} more`] : []),
+    ].join("\n"),
+    url: "/admin#orders",
+    tag: `order-${order.number}`,
+  });
 
   (await cookies()).delete(COOKIE);
 
@@ -351,4 +370,19 @@ export async function lookupOrderAction(
         error:
           "No order with that number and phone. The receipt is in your cart for two weeks — or ask us on WhatsApp.",
       };
+}
+
+/** The visit's source as the order book records it; the same names the Visitors room uses. */
+async function orderSource(raw: PlaceOrderInput["source"]): Promise<string> {
+  const h = await headers();
+  const ua = h.get("user-agent") ?? "";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const clip = (r?: RawSource): RawSource | undefined =>
+    r && typeof r === "object"
+      ? { from: String(r.from ?? "").slice(0, 60), ref: String(r.ref ?? "").slice(0, 300), utm: String(r.utm ?? "").slice(0, 60) }
+      : undefined;
+  const label = sourceLabel(clip(raw?.src), ua, host);
+  if (label !== DIRECT) return label;
+  const back = sourceLabel(clip(raw?.prev), "", host);
+  return back !== DIRECT ? `${back} (came back)` : DIRECT;
 }
